@@ -1,6 +1,6 @@
 // Offline pro Nokturno: stránka se bere vždycky nejdřív ze sítě (ať je hned nová verze),
 // bez sítě z mezipaměti. Data dokumentů jsou v IndexedDB, sem nepatří.
-const CACHE = 'nokturno-79a52df5e3';
+const CACHE = 'nokturno-3028c34b6f';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(

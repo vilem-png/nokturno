@@ -1,0 +1,45 @@
+# Nativní Nokturno pro Mac a Windows.
+# Spustí se po pushnutí tagu v… (třeba v1.0.0) a výsledné instalátory přidá do GitHub Releases.
+name: Desktop
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: --target universal-apple-darwin
+          - platform: windows-latest
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: v__VERSION__
+          releaseName: Nokturno v__VERSION__
+          releaseBody: Instalátor pro Windows je .exe, pro Mac .dmg. Appka není podepsaná, takže ji systém napoprvé nechce pustit. Návod je v desktop/README.md.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

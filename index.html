@@ -279,6 +279,33 @@ body.typing .top:hover{opacity:1}
 .keycard{margin:18px;padding:16px;border:1px solid var(--line2);border-radius:12px;background:var(--bg2);font-size:13px;line-height:1.55;color:var(--ink2)}
 .keycard b{color:var(--ink);font-weight:500}
 .keycard input{width:100%;margin:10px 0 8px;height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);padding:0 10px;outline:0;font-family:var(--mono);font-size:12px}
+.keycard code{display:block;margin:6px 0 10px;padding:7px 9px;border-radius:7px;background:var(--surface);border:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--ink);user-select:all;word-break:break-all}
+
+/* ───────────── Claude Code: rozsah, zaměření, návrhy úprav ───────────── */
+.scope{display:flex;gap:2px;margin:2px 16px 10px 18px;padding:2px;border-radius:9px;background:var(--bg2);border:1px solid var(--line)}
+.scope button{flex:1;height:26px;border-radius:7px;font-size:12px;color:var(--ink3);transition:all .2s}
+.scope button.on{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.ctx .focus{display:inline-flex;gap:4px;align-items:center;padding:1px 4px 1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.ctx .focus b{font-weight:500;color:var(--pacc,var(--acc-ink))}
+.ctx .focus button{width:16px;height:16px;border-radius:50%;color:var(--ink3);line-height:1}
+.ctx .focus button:hover{color:var(--ink);background:var(--raise)}
+.talk{position:absolute;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--ink4);opacity:.7;transition:color .2s,background .2s,opacity .2s}
+.talk:hover{color:var(--ink2);background:var(--raise);opacity:1}
+.talk.on{color:var(--pacc,var(--acc-ink))}
+.talk svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:760px){.talk{display:none}}
+.prop{margin:.6em 0 .9em;border:1px solid var(--line2);border-radius:10px;background:var(--bg2);overflow:hidden;font-family:var(--sans)}
+.prop .ph{display:flex;gap:8px;align-items:center;padding:7px 10px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line)}
+.prop .ph b{color:var(--pacc,var(--acc-ink));font-weight:500}
+.prop .ph .sp{flex:1}
+.prop .pb{padding:9px 12px 4px;font-size:14.5px}
+.prop .pf{display:flex;gap:10px;align-items:center;padding:0 10px 9px 12px}
+.prop .btn{height:26px;font-size:12px}
+.prop.done{opacity:.6}
+.m-reads{margin-top:6px;font-family:var(--sans);font-size:11px;color:var(--ink4);display:flex;flex-wrap:wrap;gap:3px 9px}
+.m-reads span{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-a a[data-doc]{cursor:pointer}
+.libline{font-size:11.5px;color:var(--ink3);line-height:1.5;margin-top:6px;word-break:break-all}
 
 /* ───────────── dialogy ───────────── */
 .modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -391,6 +418,7 @@ textarea.inp.mono{font-family:var(--mono);font-size:11.5px}
           <div class="mirror edtext" id="mirror"></div>
           <textarea class="ta edtext" id="ta" spellcheck="true" lang="cs" placeholder="Piš…"></textarea>
           <div class="eyes" id="eyes"></div>
+          <div class="eyes" id="talks"></div>
         </div>
         <div class="notes" id="notes"></div>
       </div>
@@ -406,12 +434,14 @@ textarea.inp.mono{font-family:var(--mono);font-size:11.5px}
         <button class="ib" id="aiClear" title="Nový rozhovor"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
         <button class="ib" id="aiClose" title="Zavřít (⌘J)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
+      <div class="scope hidden" id="scope"><button data-s="doc">Tento dokument</button><button data-s="lib">Celá knihovna</button></div>
       <div class="chips" id="chips"></div>
       <div class="msgs" id="msgs"></div>
       <div class="compose" id="compose">
         <div class="ctx">
           <label><input type="checkbox" id="sendDoc" checked> posílat dokument</label>
           <label id="webWrap"><input type="checkbox" id="useWeb"> web</label>
+          <span class="focus hidden" id="focusChip"></span>
           <span class="selinfo" id="selInfo"></span>
         </div>
         <div class="cbox">
@@ -467,8 +497,24 @@ textarea.inp.mono{font-family:var(--mono);font-size:11.5px}
     <button data-t="noc">Noc</button><button data-t="uhel">Uhel</button><button data-t="papir">Papír</button></div></div>
   <div class="row"><label>Velikost písma</label><div class="inline"><input type="range" id="fsRange" min="15" max="26" step="1" style="flex:1;accent-color:var(--acc)"><span id="fsVal" class="stat"></span></div></div>
   <div class="row"><label>AI</label><div><div class="seg" id="provSeg">
-    <button data-p="cloud">Cloud (Claude)</button><button data-p="local">Lokální (OpenAI-kompatibilní)</button></div>
+    <button data-p="code" class="hidden" id="provCode">Claude Code (předplatné)</button><button data-p="cloud">Cloud (API klíč)</button><button data-p="local">Lokální (OpenAI-kompatibilní)</button></div>
     <div class="hint">Nastavení platí jen pro tohle zařízení, mezi zařízeními se nesynchronizuje.</div></div></div>
+  <div id="codeRows" class="hidden">
+  <div class="row"><label>Claude Code</label><div><div class="gdline" id="ccLine">Hledám…</div>
+    <div class="inline" style="margin-top:8px"><button class="btn" id="ccFind">Najít znovu</button><button class="btn" id="ccTest">Vyzkoušet</button></div></div></div>
+  <div class="row"><label>Cesta k claude</label><div><input class="inp" id="ccPath" placeholder="najde se sám" autocomplete="off" spellcheck="false" style="font-family:var(--mono);font-size:12px">
+    <div class="hint">Vyplň jen tehdy, když ho appka sama nenajde.</div></div></div>
+  <div class="row"><label>Model</label><div><select class="inp" id="ccModel">
+    <option value="">Podle předplatného (výchozí)</option>
+    <option value="opus">Opus – nejlepší rozbory</option>
+    <option value="sonnet">Sonnet – rychlejší</option>
+    <option value="haiku">Haiku – nejrychlejší</option>
+  </select></div></div>
+  <div class="row"><label>Hloubka přemýšlení</label><div><div class="seg" id="ccEffSeg">
+    <button data-e="low">Rychle</button><button data-e="medium">Vyváženě</button><button data-e="high">Důkladně</button></div></div></div>
+  <div class="row"><label>Knihovna</label><div><button class="btn" id="libOpen">Otevřít složku</button>
+    <div class="libline" id="libLine"></div></div></div>
+  </div>
   <div id="cloudRows">
   <div class="row"><label>API klíč</label><div><input class="inp" id="setKey" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" style="font-family:var(--mono);font-size:12px">
     <div class="hint">Posílá se přímo na api.anthropic.com, nikam jinam.</div></div></div>
@@ -997,8 +1043,8 @@ const DB = {
   tx(s,m){ return this.db.transaction(s,m).objectStore(s); },
   req(r){ return new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
   all(){ return this.req(this.tx('docs','readonly').getAll()); },
-  put(d){ return this.req(this.tx('docs','readwrite').put(d)); },
-  del(id){ return this.req(this.tx('docs','readwrite').delete(id)); },
+  put(d){ LIB.soon(); return this.req(this.tx('docs','readwrite').put(d)); },
+  del(id){ LIB.soon(); return this.req(this.tx('docs','readwrite').delete(id)); },
   get(k){ return this.req(this.tx('kv','readonly').get(k)); },
   set(k,v){ return this.req(this.tx('kv','readwrite').put(v,k)); }
 };
@@ -1008,6 +1054,9 @@ const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
+// nativní appka (Tauri) pro Mac a Windows: stejný soubor, navíc knihovna na disku a Claude Code
+const NATIVE = !!(window.__TAURI__ && window.__TAURI__.core);
+const native = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 
 let settings = { theme:'noc', fs:19, focus:false, tw:false, apiKey:'', model:'claude-opus-5-5', effort:'medium',
   preset:'film', aiOpen:false, cardOpen:false, listAll:false, noFallback:false, noWeb:false,
@@ -1076,7 +1125,7 @@ function openDoc(id){
   $('#title').placeholder = p.placeholder || 'Název';
   ta.value = doc.body;
   ta.setSelectionRange(0,0);
-  briefActions = false;
+  briefActions = false; aiFocus = null; renderFocus();
   renderCard(); renderBrief(); renderNotes(); renderKicker(); renderChat(); renderDocList(); updateStat();
   $('#main').scrollTop = 0;
 }
@@ -1406,7 +1455,8 @@ async function streamOnce(req, signal, on){
    výměny se zahodí a aktuální dokument se zkrátí tak, aby zbylo místo na odpověď. */
 const LOCAL_DEF = { url:'http://127.0.0.1:11435/v1', model:'qwen3.8:27b', ctx:4096 };
 const isLocal = () => settings.provider === 'local';
-const aiReady = () => isLocal() ? !!(settings.localUrl||'').trim() : !!settings.apiKey;
+const isCode = () => NATIVE && settings.provider === 'code';
+const aiReady = () => isCode() ? !!CC.info : isLocal() ? !!(settings.localUrl||'').trim() : !!settings.apiKey;
 const tok = s => Math.ceil((s||'').length / 2.2);          // čeština má u Qwenu zhruba 2,2 až 3 znaky na token, počítáme opatrně
 const stripThink = s => s.replace(/<think>[\s\S]*?(?:<\/think>\s*|$)/g, '');
 const localFetchHint = () => `Lokální server na ${settings.localUrl} neodpovídá. Běží? Chrome se může zeptat na přístup k zařízením v místní síti, ten je potřeba povolit.`;
@@ -1494,7 +1544,317 @@ async function converseLocal(p, messages, signal, on){
   }
   return { content:[{type:'text', text:stripThink(raw).trim()}], stop: finish==='length' ? 'max_tokens' : 'end_turn' };
 }
+/* ═══════════════ knihovna na disku (jen nativní appka) ═══════════════
+   Každý dokument se zrcadlí do Dokumenty/Nokturno jako jeden .md soubor, aby ho Claude Code mohl číst
+   a hledat napříč celou knihovnou. Zdrojem pravdy zůstává úložiště appky, složka se jen přepisuje.
+   Název souboru končí kouskem id dokumentu „(ab12)“: podle něj appka pozná, kterého dokumentu
+   se týká návrh úpravy, i když se mezitím změnil název. */
+const LIB = {
+  dir:'', t:null, running:false, again:false,
+  fname: s => String(s||'').replace(/[\/\\:*?"<>|\u0000-\u001f]+/g,'-').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,80) || 'Bez názvu',
+  rel(d){ return `${this.fname(P(d.preset).name)}/${this.fname(d.title)} (${d.id.slice(-4)}).md`; },
+  find(rel){
+    rel = String(rel||'').replace(/^.*?Nokturno[\/\\]/,'').replace(/^<|>$/g,'');
+    const exact = docs.find(d => this.rel(d) === rel); if (exact) return exact;
+    const m = rel.match(/\(([a-z0-9]{4})\)\.md$/);
+    return m ? docs.find(d => d.id.endsWith(m[1])) : null;
+  },
+  docMd(d){
+    const p = P(d.preset), m = d.meta||{}, f = new Intl.DateTimeFormat('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'});
+    const val = (x, v) => x.t==='rating' ? v+'/10' : v===true ? 'ano' : v===false ? 'ne' : v;
+    const card = (p.fields||[]).filter(x => m[x.k]!=='' && m[x.k]!=null).map(x => `- ${x.l}: ${val(x, m[x.k])}`);
+    let s = `# ${d.title||'Bez názvu'}\n\nPreset ${p.name}${p.agentName ? ` (agent ${p.agentName})` : ''} · založeno ${f.format(d.created)} · upraveno ${f.format(d.updated)}\n\n`;
+    if (card.length) s += `## Karta\n${card.join('\n')}\n\n`;
+    s += (d.body||'').trim() + '\n';
+    const ai = d.ai && d.ai.sections ? Object.entries(d.ai.sections).filter(([,v]) => v && v.trim()) : [];
+    if (ai.length) s += `\n---\n\n## Pohled AI k sekcím\n\nTohle nepsal Vilém. Jsou to podklady od AI${p.agentName ? ` (${p.agentName})` : ''}, které má vedle svých poznámek.\n\n`
+      + ai.map(([k,v]) => `### ${k}\n${v.trim()}`).join('\n\n') + '\n';
+    return s;
+  },
+  indexMd(){
+    const f = new Intl.DateTimeFormat('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'}), by = {};
+    for (const d of docs) (by[P(d.preset).id] ||= []).push(d);
+    let s = `# Knihovna Nokturna\n\nVšechny Vilémovy dokumenty (${docs.length}), po presetech, nejnovější nahoře.\n`;
+    for (const p of presets()){
+      const list = (by[p.id]||[]).sort((a,b) => b.updated-a.updated); if (!list.length) continue;
+      s += `\n## ${p.name}${p.agentName ? ` · agent ${p.agentName}` : ''}\n`
+        + list.map(d => `- [${d.title||'Bez názvu'}](<${this.rel(d)}>) · upraveno ${f.format(d.updated)}${subtitle(d) ? ` · ${subtitle(d)}` : ''}`).join('\n') + '\n';
+    }
+    return s;
+  },
+  claudeMd(){
+    return `# Knihovna Nokturna
+
+Tohle je Vilémova knihovna z psací aplikace Nokturno. Appka sem dokumenty sama zapisuje a při každé změně je přepíše, proto tady soubory neupravuj. Změny textu navrhuj Vilémovi, on je potvrdí v appce.
+
+- INDEX.md je přehled všech dokumentů.
+- Každý dokument je jeden soubor \`<Preset>/<Název> (<id>).md\`. Nahoře je název a karta s údaji, pak Vilémův text po sekcích (nadpisy \`##\`) a na konci případně „Pohled AI k sekcím“. To jsou podklady od AI, ne Vilémův text.
+
+Kdo je Vilém: dělá 3D, rendering a compositing v Blenderu, myslí obrazem, kamerou a střihem. Píše hlavně v noci. Píše a odpovídá se česky.
+
+## Presety a jejich agenti
+${presets().map(p => `- ${p.name}${p.agentName ? `: agent ${p.agentName}${p.agentDesc ? ` (${p.agentDesc})` : ''}` : ''}`).join('\n')}
+`;
+  },
+  async writeDoc(d){ if (!NATIVE || !d) return; try{ await native('lib_write', {rel:this.rel(d), content:this.docMd(d)}); }catch(e){ console.warn('knihovna', e); } },
+  soon(){ if (!NATIVE) return; clearTimeout(this.t); this.t = setTimeout(() => this.sync(), 1500); },
+  async sync(){
+    if (!NATIVE) return;
+    if (this.running){ this.again = true; return; }
+    this.running = true;
+    try{
+      if (!this.dir) this.dir = await native('lib_info');
+      const want = new Set();
+      for (const d of docs){ const r = this.rel(d); want.add(r); await native('lib_write', {rel:r, content:this.docMd(d)}); }
+      await native('lib_write', {rel:'INDEX.md', content:this.indexMd()});
+      await native('lib_write', {rel:'CLAUDE.md', content:this.claudeMd()});
+      // mažou se jen naše soubory (s id na konci), cokoli jiného ve složce zůstává
+      for (const f of await native('lib_list')) if (/ \([a-z0-9]{4}\)\.md$/.test(f) && !want.has(f)) await native('lib_remove', {rel:f});
+    }catch(e){ console.warn('knihovna', e); }
+    finally{ this.running = false; if (this.again){ this.again = false; this.soon(); } }
+  }
+};
+
+/* ═══════════════ AI: Claude Code s předplatným (jen nativní appka) ═══════════════
+   Nativní vrstva spustí nainstalovaný `claude -p` ve složce knihovny a každý řádek stream-json
+   pošle sem. Claude si dokumenty čte sám (Read, Grep, Glob), takže vidí celou knihovnu, ne jen
+   otevřený dokument. Soubory nesmí měnit: změny navrhuje v bloku ```nokturno a Vilém je potvrdí. */
+const CC = {
+  info:null, checked:false,
+  async find(){
+    if (!NATIVE) return null;
+    try{ this.info = await native('cc_find', {custom: settings.ccPath || null}); }catch{ this.info = null; }
+    this.checked = true; return this.info;
+  }
+};
+let LIBCHAT = {view:[], cc:null};
+let aiFocus = null;                            // sekce, na kterou se rozhovor zaměřuje
+const libScope = () => isCode() && settings.aiScope === 'lib';
+const chatStore = () => libScope() ? LIBCHAT : doc.chat;
+
+const CODE_CTX = `
+
+Kontext aplikace: Píšeš s Vilémem v psací aplikaci Nokturno. Pracovní složka je jeho knihovna. Každý dokument je jeden soubor .md ve složce podle presetu (Film, Hra, Povídka…), přehled všech je v INDEX.md a popis knihovny v CLAUDE.md. Dokument, o kterém mluvíte, si vždycky přečti celý a aktuální: appka ho před každou zprávou uloží. Když se hodí souvislosti, hledej i v ostatních dokumentech (Grep, Glob). Soubory jen čteš, nikdy je neměň.
+
+Na dokumenty odkazuj jako [název](<cesta/k/souboru.md>), appka z odkazu udělá proklik.
+
+Když navrhuješ text, který má jít přímo do dokumentu, dej ho do bloku:
+\`\`\`nokturno
+{"soubor":"Film/Matrix (ab12).md","sekce":"Kamera a světlo","rezim":"pridat","text":"…"}
+\`\`\`
+„rezim“ je "pridat" (připojí text na konec sekce) nebo "nahradit" (nahradí celý obsah sekce, používej jen když o to Vilém žádá). Jeden blok je jedna sekce, text piš Vilémovým hlasem a v markdownu. Appka z bloku udělá tlačítko a Vilém změnu sám potvrdí. Mimo bloky piš normálně. Odpovídej česky.`;
+
+const LIB_AGENT = {
+  agentName:'Claude', agentDesc:'celá knihovna · všechny dokumenty a presety', glyph:'✦', ask:'Zeptej se na cokoli napříč knihovnou…',
+  system:`Jsi Claude, Vilémův spoluautor a první čtenář. Vidíš celou jeho knihovnu v Nokturnu: poznámky k filmům, nápady na hry, povídky, fotoscénář, životopis a další. Vilém si s tebou povídá o čemkoli z ní, často v noci.
+
+Kdo je Vilém: dělá 3D, rendering a compositing v Blenderu a myslí obrazem, kamerou a střihem. Mluv s ním na úrovni řemesla a základy nevysvětluj.
+
+Jak pracuješ:
+- Texty a názory patří jemu. Nepřepisuješ je na svoje, rozvíjíš je. Když s něčím nesouhlasíš, řekni to otevřeně a konkrétně.
+- Než odpovíš, podívej se do dokumentů, kterých se otázka týká. Cituj krátce a odkazuj na soubory. Nic si nevymýšlej, hlavně ne fakta z Vilémova života.
+- Hledej souvislosti napříč dokumenty: motivy, postavy, filmy a nápady, které si spolu povídají.
+- Každý preset má vlastního agenta (seznam je v CLAUDE.md). Když jde o jeden dokument, mluv s citem pro jeho žánr jako jeho agent.
+- Piš úsporně, česky a s markdownem střídmě.`,
+  actions:[
+    {l:'Přehled', p:'Projdi celou knihovnu a shrň, na čem pracuju: co je rozepsané, co je skoro hotové a co leží ladem. U každého dokumentu jedna věta a odkaz.'},
+    {l:'Souvislosti', p:'Najdi souvislosti napříč mými dokumenty: motivy, postavy, filmy nebo nápady, které si spolu povídají, i když o tom třeba nevím. Konkrétně, s krátkými citacemi a odkazy.'},
+    {l:'Co dál', p:'Podle toho, co v knihovně je, navrhni tři věci, na kterých má smysl dál pracovat, a proč. U každé napiš první konkrétní krok.'},
+    {l:'Rozpory', p:'Hledej v mých dokumentech rozpory: fakta, jména, data nebo názory, které si navzájem odporují. Vypiš je s odkazy a navrhni, jak je srovnat.'},
+    {l:'Tenká místa', p:'Projdi moje dokumenty a najdi sekce, které jsou prázdné nebo jen naťuknuté, ale stály by za rozvedení. U každé jednou otázkou, která mi pomůže začít.'}
+  ]
+};
+const codeRole = () => libScope() ? LIB_AGENT : P(doc.preset);
+
+function codeError(msg){
+  const m = String(msg||'');
+  if (/not logged in|\/login|log in|authenticat|oauth|credential|api key/i.test(m))
+    return 'Claude Code není přihlášený. Otevři Terminál, spusť claude a přihlas se svým předplatným (/login). Stačí jednou.';
+  if (/usage limit|rate.?limit|limit reached|hit your .*limit|overloaded/i.test(m)) return 'Předplatné teď narazilo na limit: ' + m.slice(0,300);
+  return 'Claude Code: ' + m.slice(0,400);
+}
+
+/* Jedno spuštění claude -p. Vrací text odpovědi, id sezení (pro --resume) a soubory, které si přečetl. */
+async function runCode(o){
+  const runId = uid(), ch = new window.__TAURI__.core.Channel();
+  const tools = o.tools ?? '';
+  const args = ['-p', '--output-format','stream-json', '--verbose', '--include-partial-messages', '--tools', tools];
+  if (tools) args.push('--allowedTools', tools);
+  if (o.resume) args.push('--resume', o.resume);
+  if (settings.ccModel) args.push('--model', settings.ccModel);
+  args.push('--effort', settings.ccEffort || 'medium');
+  let sid = null, text = '', result = null, stderr = '', sep = false;
+  const partial = new Set(), reads = [], on = o.on || {text(){}, status(){}};
+  const add = t => {
+    if (sep && text && !text.endsWith('\n\n')){ const j = text.endsWith('\n') ? '\n' : '\n\n'; text += j; on.text(j); }
+    sep = false; text += t; on.text(t);
+  };
+  const short = s => String(s||'').replace(/\\/g,'/').replace(/^.*?\/Nokturno\//,'').replace(/\.md$/,'');
+  const toolNote = (name, inp={}) => {
+    if (name==='Read'){ if (!inp.file_path) return 'čte knihovnu…'; const f = short(inp.file_path); if (!reads.includes(f)) reads.push(f); return 'čte ' + f; }
+    if (name==='Grep') return inp.pattern ? `hledá v knihovně „${inp.pattern}“` : 'hledá v knihovně…';
+    if (name==='Glob') return 'prochází knihovnu…';
+    if (name==='WebSearch') return inp.query ? 'hledá na webu: ' + inp.query : 'hledá na webu…';
+    if (name==='WebFetch') return inp.url ? 'čte ' + host(inp.url) : 'čte web…';
+    return 'pracuje…';
+  };
+  ch.onmessage = line => {
+    let ev; try{ ev = JSON.parse(line); }catch{ return; }
+    if (ev.session_id) sid = ev.session_id;
+    if (ev.type==='stream_event'){
+      const e = ev.event || {};
+      if (e.type==='message_start'){ sep = true; if (e.message && e.message.id) partial.add(e.message.id); }
+      else if (e.type==='content_block_start'){
+        const b = e.content_block || {};
+        if (b.type==='thinking') on.status('přemýšlí…'); else if (b.type==='tool_use') on.status(toolNote(b.name));
+      }
+      else if (e.type==='content_block_delta' && e.delta && e.delta.type==='text_delta') add(e.delta.text);
+    } else if (ev.type==='assistant' && ev.message){
+      for (const b of ev.message.content || []){
+        if (b.type==='tool_use') on.status(toolNote(b.name, b.input || {}));
+        else if (b.type==='text' && !partial.has(ev.message.id)){ sep = true; add(b.text); }   // starší CLI bez průběžného streamu
+      }
+    } else if (ev.type==='result') result = ev;
+    else if (ev.type==='nk_stderr') stderr = ev.text || '';
+  };
+  const stop = () => native('cc_stop', {runId}).catch(() => {});
+  if (o.signal) o.signal.addEventListener('abort', stop);
+  let code;
+  try{ code = await native('cc_run', {runId, exe:CC.info.path, args, prompt:o.prompt, system:o.system, onEvent:ch}); }
+  finally{ if (o.signal) o.signal.removeEventListener('abort', stop); }
+  for (let k = 0; k < 20 && !result && !stderr; k++) await new Promise(r => setTimeout(r, 25));   // poslední řádky kanálu
+  if (o.signal && o.signal.aborted){ const e = new Error('Zastaveno'); e.name = 'AbortError'; throw e; }
+  const fail = msg => { const er = new Error(msg); er.code = true; er.sid = result && result.session_id || sid; throw er; };
+  if (result && result.is_error) fail(String(result.result || result.subtype || 'neznámá chyba'));
+  if (!result) fail(stderr.trim() || `skončil bez odpovědi (kód ${code}).`);
+  return { text: text || String(result.result || ''), sid: result.session_id || sid, reads };
+}
+
+/* Jednorázový dotaz bez historie: podklady k sekcím a karta přes Claude Code. */
+async function converseCodeOnce(p, messages, opts, signal, on){
+  const plain = m => typeof m.content === 'string' ? m.content : (m.content||[]).filter(b => b.type==='text').map(b => b.text).join('\n\n');
+  const r = await runCode({ system:(p.system||'') + COMMON_SYSTEM, prompt: messages.map(plain).join('\n\n'),
+    tools: opts && opts.web ? 'WebSearch,WebFetch' : '', signal, on });
+  return { content:[{type:'text', text:r.text}], stop:'end_turn' };
+}
+
+/* Sekce, ve které stojí kurzor: Claude ví, kde Vilém zrovna je, i když nic neoznačil. */
+function caretSection(){
+  const pos = document.activeElement===ta ? ta.selectionStart : lastCaret;
+  let name = null; for (const m of ta.value.slice(0, pos).matchAll(/^#{1,6}\s+(.+?)[ \t]*$/gm)) name = m[1];
+  return name;
+}
+function setFocus(name){
+  aiFocus = name && aiFocus !== name ? name : null;
+  if (aiFocus && settings.aiScope==='lib'){ settings.aiScope = 'doc'; saveSettings(); }
+  renderFocus(); if (aiFocus){ openAi(true); renderAiHead(); renderChat(); }
+  layoutNotes(); if (aiFocus) setTimeout(() => $('#q').focus(), 60);
+}
+function renderFocus(){
+  const el = $('#focusChip'), on = !!aiFocus && !libScope();
+  el.classList.toggle('hidden', !on);
+  el.innerHTML = on ? `<span>sekce <b>${esc(aiFocus)}</b></span><button title="Zrušit zaměření">×</button>` : '';
+  if (on) el.querySelector('button').onclick = () => setFocus(null);
+  if (doc) $('#q').placeholder = on ? `Zeptej se k sekci „${aiFocus}“…` : (libScope() ? LIB_AGENT.ask : P(doc.preset).ask || 'Zeptej se…');
+}
+
+async function sendCode(text, action){
+  const lib = libScope(), d = doc, store = chatStore(), role = codeRole();
+  await flushSave(); await LIB.writeDoc(d);          // Claude čte soubor, musí být aktuální
+  const ctx = [], rel = LIB.rel(d), here = caretSection();
+  if (lib) ctx.push(`Právě mám otevřený dokument „${d.title||'bez názvu'}“ (${rel}).`);
+  else {
+    ctx.push(`Otevřený dokument: ${rel} (preset ${P(d.preset).name}, název „${d.title||'bez názvu'}“). ` +
+      ($('#sendDoc').checked ? 'Soubor je uložený v aktuální podobě, přečti si ho.' : 'Celý dokument teď číst nemusíš.'));
+    if (aiFocus) ctx.push(`Zaměření: sekce „${aiFocus}“. Odpovídej hlavně k ní.`);
+    else if (here) ctx.push(`Kurzor mám v sekci „${here}“.`);
+  }
+  if (lastSel) ctx.push(`Mám označené:\n<výběr>\n${lastSel}\n</výběr>`);
+  const prompt = `<kontext>\n${ctx.join('\n')}\n</kontext>\n\n${action ? action.prompt : text}`;
+  store.view.push({role:'user', text: action ? '' : text, label: action ? action.l : (aiFocus && !lib ? 'sekce ' + aiFocus : '')});
+  const reply = {role:'assistant', text:'', reads:[]};
+  store.view.push(reply);
+  renderChat(); setBusy(true);
+  const box = $('#msgs'), live = box.lastElementChild.querySelector('.m-a');
+  live.innerHTML = `<div class="status">přemýšlí…</div>`;
+  let raf = 0;
+  const paint = () => { live.innerHTML = replyHtml(reply, -1, true) + (reply.statusText ? `<div class="status">${esc(reply.statusText)}</div>` : ''); box.scrollTop = box.scrollHeight; };
+  const on = {
+    text: t => { reply.text += t; reply.statusText = ''; cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); },
+    status: s => { reply.statusText = s; if (!reply.text) live.innerHTML = `<div class="status">${esc(s)}</div>`; else paint(); }
+  };
+  const ctrl = new AbortController(); busy = ctrl;
+  const tools = 'Read,Grep,Glob' + ($('#useWeb').checked ? ',WebSearch,WebFetch' : '');
+  const system = role.system + CODE_CTX;
+  const mine = store.cc && store.cc.dev === settings.device ? store.cc.sid : null;   // sezení z jiného počítače tu není
+  try{
+    let r;
+    try{ r = await runCode({system, prompt, tools, resume:mine, signal:ctrl.signal, on}); }
+    catch(e){
+      if (!mine || !e.code || !/conversation|session/i.test(e.message)) throw e;
+      reply.note = 'Předchozí rozhovor se nenašel, navazuju od začátku.';
+      r = await runCode({system, prompt, tools, signal:ctrl.signal, on});
+    }
+    store.cc = {dev:settings.device, sid:r.sid};
+    reply.reads = r.reads;
+    if (action && action.fill) applyFill(reply, P(d.preset));
+  }catch(e){
+    if (e.name==='AbortError') reply.note = 'Zastaveno.';
+    else { reply.err = aiError(e); if (e.sid) store.cc = {dev:settings.device, sid:e.sid}; }
+  }finally{
+    delete reply.statusText;
+    busy = null; setBusy(false);
+    if (lib) DB.set('libchat', LIBCHAT);
+    else if (doc===d) touch(); else { d.updated = Date.now(); d.rev = (d.rev||0) + 1; DB.put(d); GD.soon(); }
+    if (chatStore()===store) renderChat();
+  }
+}
+
+/* Odpověď s návrhy úprav: blok ```nokturno se vykreslí jako karta s tlačítkem. */
+const propsOf = t => [...String(t||'').matchAll(/```nokturno\s*\n?([\s\S]*?)```/g)];
+function replyHtml(m, i, live){
+  let t = m.text || '';
+  if (live){ const k = t.lastIndexOf('```nokturno'); if (k >= 0 && t.indexOf('```', k + 11) < 0) t = t.slice(0, k) + '\n\n*píše návrh úpravy…*'; }
+  let html = '', last = 0, k = 0;
+  for (const mm of propsOf(t)){
+    html += md(t.slice(last, mm.index)); last = mm.index + mm[0].length;
+    let o; try{ o = JSON.parse(mm[1]); }catch{ html += md(mm[0]); continue; }
+    const d = LIB.find(o.soubor), done = m.applied && m.applied[k];
+    html += `<div class="prop ${done ? 'done' : ''}"><div class="ph">${o.rezim==='nahradit' ? 'Nahradit sekci' : 'Přidat do sekce'} <b>${esc(o.sekce||'?')}</b><span class="sp"></span><span>${esc(d ? (d.title||'Bez názvu') : 'dokument nenalezen')}</span></div>
+      <div class="pb m-a">${md(String(o.text||''))}</div>
+      <div class="pf">${live ? '' : `<button class="btn pri" data-prop="${i}:${k}" ${d && !done ? '' : 'disabled'}>${done ? 'Vloženo' : 'Vložit do dokumentu'}</button>`}</div></div>`;
+    k++;
+  }
+  return html + md(t.slice(last));
+}
+async function applyProp(i, k){
+  const m = chatStore().view[i]; const mm = propsOf(m && m.text)[k]; if (!mm) return;
+  let o; try{ o = JSON.parse(mm[1]); }catch{ return; }
+  const d = LIB.find(o.soubor); if (!d){ toast('Dokument z návrhu nenacházím.'); return; }
+  const store = chatStore();
+  if (doc !== d){ await flushSave(); openDoc(d.id); }
+  putSection(String(o.sekce||'').trim() || 'Poznámky', String(o.text||'').trim(), o.rezim==='nahradit');
+  (m.applied ||= {})[k] = true;
+  if (store === LIBCHAT) DB.set('libchat', LIBCHAT); else touch();
+  renderChat();
+}
+function putSection(name, text, replace){
+  const v = ta.value, re = /^#{1,6}\s+(.+?)[ \t]*$/gm; let m, start = -1, end = v.length;
+  while ((m = re.exec(v))){
+    if (start < 0){ if (norm(m[1])===norm(name)) start = m.index + m[0].length; }
+    else { end = m.index; break; }
+  }
+  let a, b, ins;
+  if (start < 0){ a = b = v.length; ins = (v.endsWith('\n') ? '\n' : '\n\n') + `## ${name}\n${text}\n`; }
+  else if (replace){ a = start; b = end; ins = '\n' + text + (end < v.length ? '\n\n' : '\n'); }
+  else { const body = v.slice(start, end).replace(/\s+$/, ''); a = b = start + body.length; ins = (body.trim() ? '\n\n' : '\n') + text; }
+  if (viewState().aiOnly){ ta.value = v.slice(0,a) + ins + v.slice(b); doc.body = ta.value; touch(); render(); updateStat(); }
+  else { ta.focus(); ta.setSelectionRange(a, b); insertText(ins); }
+  toast(replace ? `Sekce ${name} nahrazená` : `Vloženo do sekce ${name}`);
+}
+
 function aiError(e){
+  if (e.code) return codeError(e.message);
   if (isLocal()){
     if (e.local) return e.message;
     if (e.status===401 || e.status===403) return 'Lokální server odmítl klíč. Zkontroluj ho v Nastavení → AI.';
@@ -1509,6 +1869,7 @@ function aiError(e){
 /* Pošle konverzaci a dotáhne případné pause_turn. Na 400 kvůli fallbacku nebo webu to zkusí jednou bez nich. */
 async function converse(p, messages, opts, signal, on){
   if (isLocal()) return converseLocal(p, messages, signal, on);
+  if (isCode()) return converseCodeOnce(p, messages, opts, signal, on);
   let tries = 0;
   for(;;){
     try{
@@ -1549,22 +1910,32 @@ function updateSelInfo(){
 
 /* ═══════════════ AI: panel ═══════════════ */
 function renderAiHead(){
-  const p = P(settings.preset);
+  const lib = libScope(), p = lib ? LIB_AGENT : P(settings.preset);
   $('#aiName').textContent = p.agentName || 'Asistent';
   $('#aiDesc').textContent = p.agentDesc || '';
   $('#aiMark').textContent = p.glyph || '✦';
   $('#q').placeholder = p.ask || 'Zeptej se…';
-  $('#useWeb').checked = !!p.web && !settings.noWeb && !isLocal();
+  $('#scope').classList.toggle('hidden', !isCode());
+  $('#scope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === (lib ? 'lib' : 'doc')));
+  $('#sendDoc').parentElement.classList.toggle('hidden', lib);
+  $('#useWeb').checked = isCode() ? !settings.ccNoWeb : !!p.web && !settings.noWeb && !isLocal();
   $('#webWrap').classList.toggle('hidden', isLocal());      // lokální model web nemá
   $('#chips').innerHTML = (p.actions||[]).map((a,i) => `<button class="chip" data-i="${i}">${esc(a.l)}</button>`).join('');
-  $('#chips').querySelectorAll('.chip').forEach(c => c.onclick = () => runAction(P(settings.preset).actions[+c.dataset.i]));
+  $('#chips').querySelectorAll('.chip').forEach(c => c.onclick = () => runAction((libScope() ? LIB_AGENT : P(settings.preset)).actions[+c.dataset.i]));
   const noKey = !aiReady();
   $('#keycard').classList.toggle('hidden', !noKey);
-  $('#keyText').innerHTML = isLocal()
+  $('#keyText').innerHTML = isCode()
+    ? (CC.checked ? `<b>Claude Code tady zatím není.</b><br>Nainstaluj ho. Na Macu v Terminálu:
+        <code>curl -fsSL https://claude.ai/install.sh | bash</code>Na Windows v PowerShellu:
+        <code>irm https://claude.ai/install.ps1 | iex</code>Pak v terminálu spusť <b>claude</b> a přihlas se svým předplatným. Nakonec klikni na <b>Najít znovu</b>.
+        Když ho máš jinde, zadej cestu v Nastavení → AI.` : 'Hledám Claude Code…')
+    : isLocal()
     ? '<b>Lokální model ještě není nastavený.</b><br>Doplň adresu serveru v Nastavení → AI.'
     : '<b>Konzultace potřebují API klíč Anthropic.</b><br>Najdeš ho na console.anthropic.com v části API Keys. Klíč zůstává jen v tomhle prohlížeči a posílá se přímo na api.anthropic.com.';
-  $('#keyInput').classList.toggle('hidden', isLocal()); $('#keySave').classList.toggle('hidden', isLocal());
+  $('#keyInput').classList.toggle('hidden', isLocal() || isCode()); $('#keySave').classList.toggle('hidden', isLocal());
+  $('#keySave').textContent = isCode() ? 'Najít znovu' : 'Uložit klíč';
   ['#chips','#msgs','#compose'].forEach(s => $(s).classList.toggle('hidden', noKey));
+  if (doc) renderFocus();
 }
 function openAi(on){
   settings.aiOpen = on ?? !settings.aiOpen; saveSettings();
@@ -1577,6 +1948,8 @@ function md(src){
     .replace(/`([^`]+)`/g,'<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*?)\*/g,'$1<em>$2</em>')
+    // odkaz na dokument v knihovně: [Matrix](<Film/Matrix (ab12).md>)
+    .replace(/\[([^\]]+)\]\((?:&lt;(.+?\.md)&gt;|((?!https?:)[^()]*?(?:\([a-z0-9]{4}\))?\.md))\)/g, (_, t, a, b) => `<a href="#" data-doc="${a||b}">${t}</a>`)
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const flush = () => {
     if (para.length){ out += `<p>${para.map(inl).join('<br>')}</p>`; para=[]; }
@@ -1603,29 +1976,42 @@ function md(src){
   return out;
 }
 function renderChat(){
-  const box = $('#msgs'); const v = doc.chat.view;
+  const box = $('#msgs'); const v = chatStore().view;
   if (!v.length){
-    const p = P(doc.preset);
-    box.innerHTML = `<div class="empty-ai">${esc(p.agentName||'Asistent')} vidí tvůj dokument, kartu i to, co máš v textu označené.<br><br>
-      Zkus <em>${esc((p.actions[0]||{}).l||'otázku')}</em>, nebo se zeptej po svém. Odpověď vložíš do textu tlačítkem <em>vložit</em>. Když v odpovědi něco označíš, vloží se jen to.</div>`;
+    const p = P(doc.preset), a = libScope() ? LIB_AGENT : p;
+    box.innerHTML = libScope()
+      ? `<div class="empty-ai">Claude vidí celou tvou knihovnu: ${docs.length} ${docs.length===1?'dokument':docs.length<5?'dokumenty':'dokumentů'} ve složce Nokturno v Dokumentech.<br><br>
+        Zeptej se napříč vším, třeba co mají společného dvě povídky, nebo zkus <em>${esc(a.actions[0].l)}</em>. Na dokumenty v odpovědi se dá kliknout.</div>`
+      : isCode()
+      ? `<div class="empty-ai">${esc(p.agentName||'Asistent')} si tvůj dokument přečte sám, a když se to hodí, nahlédne i do ostatních v knihovně.<br><br>
+        Bublinou u nadpisu se zaměříš na jednu sekci. Když agent navrhne text, vložíš ho tlačítkem, nic nepřepisuje sám.</div>`
+      : `<div class="empty-ai">${esc(p.agentName||'Asistent')} vidí tvůj dokument, kartu i to, co máš v textu označené.<br><br>
+        Zkus <em>${esc((p.actions[0]||{}).l||'otázku')}</em>, nebo se zeptej po svém. Odpověď vložíš do textu tlačítkem <em>vložit</em>. Když v odpovědi něco označíš, vloží se jen to.</div>`;
     return;
   }
   box.innerHTML = v.map((m,i) => m.role==='user'
     ? `<div class="m-u">${m.label?`<span class="lab">${esc(m.label)}</span>${m.text?'\n'+esc(m.text):''}`:esc(m.text)}</div>`
-    : `<div class="m-wrap" data-i="${i}"><div class="m-a">${m.err?`<div class="err">${esc(m.err)}</div>`:md(m.text||'')}${m.note?`<div class="note">${esc(m.note)}</div>`:''}</div>
+    : `<div class="m-wrap" data-i="${i}"><div class="m-a">${m.err?`<div class="err">${esc(m.err)}</div>`:replyHtml(m, i)}${m.note?`<div class="note">${esc(m.note)}</div>`:''}</div>
        ${m.sources&&m.sources.length?`<div class="m-src">${uniqSrc(m.sources).slice(0,8).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title||s.url)}">${esc(host(s.url))}</a>`).join('')}</div>`:''}
+       ${m.reads&&m.reads.length?`<div class="m-reads" title="Co si přečetl">přečteno: ${m.reads.slice(0,8).map(r=>`<span>${esc(r)}</span>`).join('')}${m.reads.length>8?`<span>+${m.reads.length-8}</span>`:''}</div>`:''}
        ${m.text?`<div class="m-tools"><button class="lnk" data-ins="${i}">vložit do textu</button><button class="lnk" data-cp="${i}">kopírovat</button></div>`:''}</div>`
   ).join('');
   box.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => insertReply(+b.dataset.ins, b));
-  box.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(doc.chat.view[+b.dataset.cp].text); toast('Zkopírováno'); });
+  box.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(chatStore().view[+b.dataset.cp].text); toast('Zkopírováno'); });
+  box.querySelectorAll('[data-prop]').forEach(b => b.onclick = () => { const [i,k] = b.dataset.prop.split(':').map(Number); applyProp(i, k); });
+  box.querySelectorAll('a[data-doc]').forEach(a => a.onclick = async e => {
+    e.preventDefault(); const d = LIB.find(a.dataset.doc);
+    if (!d){ toast('Ten dokument v knihovně není.'); return; }
+    if (d !== doc){ await flushSave(); openDoc(d.id); }
+  });
   box.scrollTop = box.scrollHeight;
 }
 const host = u => { try{ return new URL(u).hostname.replace(/^www\./,''); }catch{ return u; } };
 const uniqSrc = a => { const s=new Set(); return a.filter(x => !s.has(x.url) && s.add(x.url)); };
 function insertReply(i, btn){
   const wrap = btn.closest('.m-wrap'); const sel = window.getSelection();
-  let text = (sel && !sel.isCollapsed && wrap.contains(sel.anchorNode)) ? sel.toString() : doc.chat.view[i].text;
-  text = text.replace(/```json[\s\S]*?```/g,'').trim();
+  let text = (sel && !sel.isCollapsed && wrap.contains(sel.anchorNode)) ? sel.toString() : chatStore().view[i].text;
+  text = text.replace(/```(?:json|nokturno)[\s\S]*?```/g,'').trim();
   ta.focus();
   if (ta.selectionStart===ta.selectionEnd && ta.selectionStart===0 && lastCaret) ta.setSelectionRange(lastCaret, lastCaret);
   const pre = ta.value.slice(0, ta.selectionStart);
@@ -1638,6 +2024,7 @@ ta.addEventListener('blur', () => { lastCaret = ta.selectionEnd; });
 async function send(text, action){
   if (busy) return;
   if (!aiReady()){ openAi(true); return; }
+  if (isCode()) return sendCode(text, action);
   const d = doc, p = P(d.preset);
   const parts = [];
   if ($('#sendDoc').checked){
@@ -1647,9 +2034,10 @@ async function send(text, action){
     d.lastSent = snap;
   }
   if (lastSel) parts.push({type:'text', text:`<výběr>\n${lastSel}\n</výběr>`});
+  if (aiFocus) parts.push({type:'text', text:`Zaměření: sekce „${aiFocus}“. Odpovídej hlavně k ní.`});
   const prompt = action ? action.prompt : text;
   parts.push({type:'text', text: prompt});
-  d.chat.view.push({role:'user', text: action ? '' : text, label: action ? action.l : ''});
+  d.chat.view.push({role:'user', text: action ? '' : text, label: action ? action.l : (aiFocus ? 'sekce ' + aiFocus : '')});
   const reply = {role:'assistant', text:'', sources:[]};
   d.chat.view.push(reply);
   renderChat(); setBusy(true);
@@ -1723,16 +2111,34 @@ function submitQ(){ const q=$('#q'); const t=q.value.trim(); if (!t) return; q.v
 const autoQ = () => { const q=$('#q'); q.style.height='auto'; q.style.height=Math.min(180,q.scrollHeight)+'px'; };
 $('#q').addEventListener('input', autoQ);
 $('#q').addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); submitQ(); } });
-$('#aiClear').onclick = () => { if (busy) return; if (doc.chat.view.length && !confirm('Začít nový rozhovor? Ten dosavadní zmizí.')) return; doc.chat={api:[],view:[]}; doc.lastSent=''; touch(); renderChat(); };
+$('#aiClear').onclick = () => {
+  if (busy) return;
+  if (chatStore().view.length && !confirm('Začít nový rozhovor? Ten dosavadní zmizí.')) return;
+  if (libScope()){ LIBCHAT = {view:[], cc:null}; DB.set('libchat', LIBCHAT); }
+  else { doc.chat = {api:[], view:[]}; doc.lastSent = ''; touch(); }
+  renderChat();
+};
 $('#aiClose').onclick = () => openAi(false);
 $('#aiBtn').onclick = () => openAi();
-$('#keySave').onclick = () => { const k=$('#keyInput').value.trim(); if (!k) return; settings.apiKey=k; settings.noFallback=false; settings.noWeb=false; saveSettings(); $('#keyInput').value=''; renderAiHead(); renderChat(); $('#q').focus(); };
-$('#useWeb').onchange = e => { if (e.target.checked){ settings.noWeb=false; saveSettings(); } };
+$('#keySave').onclick = async () => {
+  if (isCode()){ CC.checked = false; renderAiHead(); await CC.find(); renderAiHead(); renderChat(); render(); if (!CC.info) toast('Claude Code jsem nenašel.'); return; }
+  const k=$('#keyInput').value.trim(); if (!k) return; settings.apiKey=k; settings.noFallback=false; settings.noWeb=false; saveSettings(); $('#keyInput').value=''; renderAiHead(); renderChat(); $('#q').focus();
+};
+$('#useWeb').onchange = e => {
+  if (isCode()){ settings.ccNoWeb = !e.target.checked; saveSettings(); return; }
+  if (e.target.checked){ settings.noWeb=false; saveSettings(); }
+};
+$('#scope').onclick = e => {
+  const s = e.target.dataset.s; if (!s || busy) return;
+  settings.aiScope = s; saveSettings(); renderAiHead(); renderChat(); layoutNotes();
+  setTimeout(() => $('#q').focus(), 50);
+};
 
 /* ═══════════════ pohled AI: podklady ke kartě a k sekcím ═══════════════
    Podklady přijdou buď z promptu, který si Vilém zkopíruje do Clauda a odpověď (JSON) vloží zpátky,
    nebo přímo přes API. Uloží se do doc.ai.sections podle názvů nadpisů a ukazují se vedle sekcí. */
 const EYESVG = '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const TALKSVG = '<svg viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg>';
 const norm = s => String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
 const templateSections = p => [...(p.template||'').matchAll(/^#{1,6}\s+(.+?)[ \t]*$/gm)].map(m => m[1]);
 const docHeadings = () => [...ta.value.matchAll(/^#{1,6}\s+(.+?)[ \t]*$/gm)].map(m => m[1]);
@@ -1955,6 +2361,16 @@ function layoutNotes(){
     if (v.open[k]) delete v.open[k]; else v.open[k] = true;
     touch(); renderBrief(); renderNotes();
   });
+  // bublina vlevo od nadpisu: rozhovor zaměřený na tuhle sekci
+  const talks = $('#talks'), seen = new Set(); let th = '';
+  const edL = mirror.getBoundingClientRect().left, rg = document.createRange();
+  if (aiReady() && !libScope()) mirror.querySelectorAll('[data-h]').forEach(el => {
+    const h = el.dataset.h; if (seen.has(norm(h))) return; seen.add(norm(h));
+    rg.selectNodeContents(el); const end = rg.getBoundingClientRect().right - edL;     // hned za textem nadpisu
+    th += `<button class="talk ${aiFocus && norm(aiFocus)===norm(h) ? 'on' : ''}" data-h="${esc(h)}" style="top:${el.offsetTop + (lh-26)/2}px;left:${Math.round(end + 6)}px" title="Probrat sekci s ${esc(P(doc.preset).agentName||'AI')}">${TALKSVG}</button>`;
+  });
+  talks.innerHTML = th;
+  talks.querySelectorAll('.talk').forEach(b => b.onmousedown = e => { e.preventDefault(); setFocus(b.dataset.h); });
   let y = 0;
   notes.querySelectorAll('.note').forEach(n => { const t = Math.max(tops[n.dataset.k] ?? y, y); n.style.top = t+'px'; y = t + n.offsetHeight + 22; });
   notes.style.height = y+'px';
@@ -2047,7 +2463,10 @@ function openSettings(){
   $('#fsRange').value = settings.fs; $('#fsVal').textContent = settings.fs+' px';
   $('#setKey').value = settings.apiKey; $('#setModel').value = settings.model;
   $('#provSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.p===(settings.provider||'cloud')));
-  $('#cloudRows').classList.toggle('hidden', isLocal()); $('#localRows').classList.toggle('hidden', !isLocal());
+  $('#provCode').classList.toggle('hidden', !NATIVE);
+  $('#cloudRows').classList.toggle('hidden', isLocal() || isCode()); $('#localRows').classList.toggle('hidden', !isLocal());
+  $('#codeRows').classList.toggle('hidden', !isCode());
+  if (isCode()) paintCode();
   $('#locUrl').value = settings.localUrl; $('#locKey').value = settings.localKey; $('#locModel').value = settings.localModel;
   $('#locCtx').value = settings.localCtx; $('#locThink').checked = !!settings.localThink;
   paintGd(); GD.setState(GD.state);
@@ -2059,7 +2478,10 @@ $('#fsRange').oninput = e => { settings.fs=+e.target.value; $('#fsVal').textCont
 $('#fsRange').onchange = saveSettings;
 $('#setKey').onchange = e => { settings.apiKey = e.target.value.trim(); settings.noFallback=false; settings.noWeb=false; saveSettings(); renderAiHead(); };
 $('#setModel').onchange = e => { settings.model = e.target.value; settings.noFallback=false; saveSettings(); };
-$('#provSeg').onclick = e => { const v = e.target.dataset.p; if (!v) return; settings.provider = v; saveSettings(); openSettings(); renderAiHead(); renderBrief(); };
+$('#provSeg').onclick = e => {
+  const v = e.target.dataset.p; if (!v) return; settings.provider = v; saveSettings(); openSettings(); renderAiHead(); renderChat(); renderBrief(); render();
+  if (v==='code' && !CC.checked) CC.find().then(() => { paintCode(); renderAiHead(); render(); });
+};
 const locSave = () => {
   settings.localUrl = $('#locUrl').value.trim() || LOCAL_DEF.url; settings.localKey = $('#locKey').value.trim();
   settings.localModel = $('#locModel').value.trim() || LOCAL_DEF.model;
@@ -2076,6 +2498,26 @@ $('#locTest').onclick = async () => {
     info.textContent = ids.includes(settings.localModel) ? `Spojení funguje, model ${settings.localModel} je k dispozici.`
       : `Spojení funguje, ale model „${settings.localModel}“ server nenabízí. Má: ${ids.join(', ') || 'nic'}.`;
   }catch(e){ info.textContent = localFetchHint(); }
+};
+function paintCode(){
+  $('#ccLine').textContent = !CC.checked ? 'Hledám…' : CC.info ? `Nalezen: ${CC.info.version} · ${CC.info.path}`
+    : 'Claude Code jsem nenašel. Nainstaluj ho (návod je v panelu konzultací) nebo zadej cestu níž.';
+  $('#ccPath').value = settings.ccPath || ''; $('#ccModel').value = settings.ccModel || '';
+  $('#ccEffSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.e === (settings.ccEffort || 'medium')));
+  $('#libLine').textContent = LIB.dir ? `${LIB.dir} · ${docs.length} dokumentů. Appka sem každou změnu zapíše jako .md, Claude odtud čte.` : '';
+}
+$('#ccFind').onclick = async () => { CC.checked = false; paintCode(); await CC.find(); paintCode(); renderAiHead(); renderChat(); render(); };
+$('#ccPath').onchange = e => { settings.ccPath = e.target.value.trim(); saveSettings(); $('#ccFind').click(); };
+$('#ccModel').onchange = e => { settings.ccModel = e.target.value; saveSettings(); };
+$('#ccEffSeg').onclick = e => { const v = e.target.dataset.e; if (!v) return; settings.ccEffort = v; saveSettings(); paintCode(); };
+$('#libOpen').onclick = () => native('lib_reveal').catch(e => toast(String(e)));
+$('#ccTest').onclick = async () => {
+  if (!CC.info){ toast('Nejdřív je potřeba Claude Code najít.'); return; }
+  $('#ccLine').textContent = 'Ptám se Clauda…';
+  try{
+    const r = await runCode({system:'Odpovídej česky, jednou krátkou větou.', prompt:'Pozdrav Viléma a řekni, jaký jsi model.', tools:''});
+    $('#ccLine').textContent = `Funguje: ${r.text.trim().slice(0,200)}`;
+  }catch(e){ $('#ccLine').textContent = aiError(e); }
 };
 $('#setClose').onclick = () => $('#setModal').classList.remove('on');
 $('#setBtn').onclick = openSettings;
@@ -2182,7 +2624,8 @@ const GD = {
     await flushSave();
     const st = uid(); localStorage.setItem('nk_gd_state', st); localStorage.setItem('nk_gd_try', Date.now());
     // Google pustí zpátky jen na adresy zapsané v Google Cloud – …/nokturno/index.html je tam jako …/nokturno/
-    const back = location.origin + location.pathname.replace(/\/index\.html$/, '/');
+    // nativní appka: okno návrat na localhost:8130 zachytí a token předá zpátky sem
+    const back = NATIVE ? 'http://localhost:8130/nokturno.html' : location.origin + location.pathname.replace(/\/index\.html$/, '/');
     const ok = ['https://vilem-png.github.io/nokturno/', 'http://localhost:8130/nokturno.html'];
     if (!settings.driveClientId && !ok.includes(back)){ toast(`Disk jde připojit jen z ${ok[0]}`); return; }
     const q = new URLSearchParams({ client_id:this.clientId(), redirect_uri:back, response_type:'token',
@@ -2383,6 +2826,20 @@ setInterval(() => { if (settings.driveOn && document.visibilityState==='visible'
   custom = Object.assign({overrides:{}, presets:[]}, await DB.get('custom') || {});
   docs = await DB.all();
   if (!presets().some(p=>p.id===settings.preset)) settings.preset = BUILTIN[0].id;
+  if (NATIVE){
+    document.documentElement.classList.add('native');
+    if (!settings.device) settings.device = uid();               // pro navázání rozhovoru v Claude Code
+    if (!settings.codeChosen){ settings.provider = 'code'; settings.codeChosen = true; }
+    saveSettings();
+    LIBCHAT = Object.assign({view:[], cc:null}, await DB.get('libchat') || {});
+    // odkazy z odpovědí patří do systémového prohlížeče, ne do okna appky
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href^="http"]');
+      if (a){ e.preventDefault(); native('open_url', {url:a.href}).catch(() => {}); }
+    });
+    CC.find().then(() => { renderAiHead(); if (doc){ renderChat(); render(); } });
+    LIB.sync();
+  } else if (settings.provider === 'code') settings.provider = 'cloud';   // Claude Code jde jen z nativní appky
   applyTheme(); applyPreset();
   const last = docs.find(d=>d.id===settings.lastDoc) || docs.filter(d=>d.preset===settings.preset).sort((a,b)=>b.updated-a.updated)[0];
   if (last) openDoc(last.id); else await newDoc();
